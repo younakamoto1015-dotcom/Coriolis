@@ -11,47 +11,48 @@
       font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
     }
     
-    /* UIの高さを広げたため、180px -> 220px に変更 */
     #left-zone { position: absolute; top: 0; left: 0; width: 50%; height: calc(100% - 220px); z-index: 2; cursor: grab; }
     #right-zone { position: absolute; top: 0; left: 50%; width: 50%; height: calc(100% - 220px); z-index: 2; cursor: grab; }
     #left-zone:active, #right-zone:active { cursor: grabbing; }
 
+    /* ラベルを横長（横並び）にして縦幅を最小限に抑える */
     .view-label {
       position: absolute;
       color: white;
-      background: rgba(0, 0, 0, 0.7);
-      padding: 5px 15px;
-      border-radius: 4px;
+      background: rgba(0, 0, 0, 0.8);
+      padding: 8px 15px;
+      border-radius: 8px;
       font-size: 14px;
       font-weight: bold;
-      pointer-events: none;
       z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+      white-space: nowrap;
     }
     #label-left { top: 15px; left: 15px; border-left: 4px solid #00bcff; }
     #label-right { top: 15px; left: 50%; margin-left: 15px; border-left: 4px solid #ff0055; }
-    .sub-label { display: block; font-size: 11px; color: #aaa; margin-top: 2px; font-weight: normal; }
-
-    #hint {
-      position: absolute;
-      top: 70px;
-      left: 50%;
-      transform: translateX(-50%);
-      color: #ffdd00;
-      background: rgba(0, 0, 0, 0.5);
-      padding: 5px 20px;
-      border-radius: 15px;
+    
+    /* ラジオボタン用のスタイル */
+    .radio-group {
+      display: flex;
+      gap: 15px;
       font-size: 13px;
-      pointer-events: none;
-      z-index: 10;
-      animation: pulse 2s infinite;
+      font-weight: normal;
     }
-    @keyframes pulse {
-      0% { opacity: 0.7; }
-      50% { opacity: 1; }
-      100% { opacity: 0.7; }
+    .radio-group label {
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      color: #eee;
+    }
+    .radio-group input[type="radio"] {
+      cursor: pointer;
+      margin: 0;
     }
 
-    /* dividerの高さも修正 */
     #divider {
       position: absolute;
       left: 50%;
@@ -105,7 +106,6 @@
       padding: 0 5px;
     }
 
-    /* 新しい複数行レイアウト用のCSS */
     .input-row {
       display: flex;
       gap: 12px;
@@ -118,7 +118,7 @@
       flex-direction: column;
       width: 120px;
     }
-    label { font-size: 10px; color: #333; margin-bottom: 2px; font-weight: bold; }
+    .slider-group label { font-size: 10px; color: #333; margin-bottom: 2px; font-weight: bold; }
     input[type=range], select { width: 100%; cursor: pointer; padding: 0; }
     select { font-size: 11px; border-radius: 4px; border: 1px solid #ccc; height: 20px; }
     
@@ -154,9 +154,34 @@
   <div id="left-zone"></div>
   <div id="right-zone"></div>
 
-  <div id="label-left" class="view-label">条件A</div>
-  <div id="label-right" class="view-label">条件B</div>
-  <div id="hint">💡 画面をマウスでドラッグすると、視点を自由に回せます！</div>
+  <div id="label-left" class="view-label">
+    <div>
+      <span style="font-size: 16px;">条件A</span>
+      <span style="font-size: 11px; color: #00bcff; margin-left: 8px;">左画面</span>
+    </div>
+    <div style="display: flex; align-items: center; gap: 8px;">
+      <span style="font-size:12px;">🎥 視点（カメラ）:</span>
+      <div class="radio-group">
+        <label><input type="radio" name="camL" value="sync" checked> 地球と一緒に回る (非慣性(回転)系)</label>
+        <label><input type="radio" name="camL" value="fixed"> 宇宙に固定 (慣性系)</label>
+      </div>
+    </div>
+  </div>
+
+  <div id="label-right" class="view-label">
+    <div>
+      <span style="font-size: 16px;">条件B</span>
+      <span style="font-size: 11px; color: #ff0055; margin-left: 8px;">右画面</span>
+    </div>
+    <div style="display: flex; align-items: center; gap: 8px;">
+      <span style="font-size:12px;">🎥 視点（カメラ）:</span>
+      <div class="radio-group">
+        <label><input type="radio" name="camR" value="sync"> 地球と一緒に回る (非慣性(回転)系)</label>
+        <label><input type="radio" name="camR" value="fixed" checked> 宇宙に回転 (慣性系)</label>
+      </div>
+    </div>
+  </div>
+
   <div id="divider"></div>
 
   <div id="ui-container">
@@ -170,7 +195,7 @@
           </div>
           <div class="slider-group">
             <label>ひよこの速さ v</label>
-            <input type="range" id="vL" min="0.05" max="0.3" step="0.01" value="0.1">
+            <input type="range" id="vL" min="0.005" max="0.05" step="0.001" value="0.025">
           </div>
           <div class="slider-group">
             <label>発射緯度 Φ (初期:東京)</label>
@@ -178,20 +203,13 @@
           </div>
         </div>
         <div class="input-row">
-          <div class="slider-group">
+          <div class="slider-group" style="width: 150px; text-align: center;">
             <label>発射方向</label>
             <select id="dirL">
               <option value="0">北 (North)</option>
               <option value="90">東 (East)</option>
               <option value="180" selected>南 (South)</option>
               <option value="270">西 (West)</option>
-            </select>
-          </div>
-          <div class="slider-group">
-            <label>視点 (カメラ)</label>
-            <select id="camL">
-              <option value="sync" selected>地球と同期 (回転系(非慣性系))</option>
-              <option value="fixed">宇宙に固定 (慣性系)</option>
             </select>
           </div>
         </div>
@@ -207,7 +225,7 @@
           </div>
           <div class="slider-group">
             <label>ひよこの速さ v</label>
-            <input type="range" id="vR" min="0.05" max="0.3" step="0.01" value="0.1">
+            <input type="range" id="vR" min="0.005" max="0.05" step="0.001" value="0.025">
           </div>
           <div class="slider-group">
             <label>発射緯度 Φ (初期:東京)</label>
@@ -215,20 +233,13 @@
           </div>
         </div>
         <div class="input-row">
-          <div class="slider-group">
+          <div class="slider-group" style="width: 150px; text-align: center;">
             <label>発射方向</label>
             <select id="dirR">
               <option value="0">北 (North)</option>
               <option value="90">東 (East)</option>
               <option value="180" selected>南 (South)</option>
               <option value="270">西 (West)</option>
-            </select>
-          </div>
-          <div class="slider-group">
-            <label>視点 (カメラ)</label>
-            <select id="camR">
-              <option value="sync">地球と同期 (回転系(非慣性系))</option>
-              <option value="fixed" selected>宇宙に固定 (慣性系)</option>
             </select>
           </div>
         </div>
@@ -252,7 +263,7 @@
     sceneLeft.background = new THREE.Color(0x050510); 
     sceneRight.background = new THREE.Color(0x050510); 
 
-    const UI_HEIGHT = 220; // UI高さを調整
+    const UI_HEIGHT = 220; 
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setSize(window.innerWidth, window.innerHeight - UI_HEIGHT);
@@ -353,17 +364,14 @@
       sys.earthGroup.add(sys.parallelLine);
     }
 
-    // ω=0の時の軌道（大円）を描画する関数
     function updateGreatCircle(sys, r0, vRot) {
       if (sys.greatCircleLine) sys.earthGroup.remove(sys.greatCircleLine);
-      if (vRot.lengthSq() < 0.0001) return; // ゼロ割防止
+      if (vRot.lengthSq() < 0.0001) return;
 
       const pts = [];
-      // r0とvRotの外積で大円の法線ベクトルを求める
       const normal = new THREE.Vector3().crossVectors(r0, vRot).normalize();
-      // 法線とr0の外積で接線方向（進行方向）のベクトルを求める
       const tangent = new THREE.Vector3().crossVectors(normal, r0).normalize();
-      const radius = R + 0.05; // 表面よりわずかに浮かせて描画
+      const radius = R + 0.05;
 
       const r0Norm = r0.clone().normalize();
       for (let i = 0; i <= 64; i++) {
@@ -383,11 +391,25 @@
     function createHiyoko(scene) {
       const group = new THREE.Group();
       scene.add(group);
-      const body = new THREE.Mesh(new THREE.SphereGeometry(0.45, 32, 32), new THREE.MeshStandardMaterial({ color: 0xffdd00, roughness: 0.4 })); group.add(body);
+      
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.45, 32, 32), new THREE.MeshStandardMaterial({ color: 0xffdd00, roughness: 0.4 })); 
+      body.position.set(0, 0.45, 0);
+      group.add(body);
+      
       const eyeMat = new THREE.MeshBasicMaterial({ color: 0x222222 });
-      const leftEye = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 16), eyeMat); leftEye.position.set(-0.16, 0.12, 0.38); group.add(leftEye);
-      const rightEye = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 16), eyeMat); rightEye.position.set(0.16, 0.12, 0.38); group.add(rightEye);
-      const beak = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.2, 16), new THREE.MeshStandardMaterial({ color: 0xff8800 })); beak.rotation.x = Math.PI / 2; beak.position.set(0, 0.05, 0.42); group.add(beak);
+      const leftEye = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 16), eyeMat); 
+      leftEye.position.set(-0.16, 0.57, 0.38); 
+      group.add(leftEye);
+      
+      const rightEye = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 16), eyeMat); 
+      rightEye.position.set(0.16, 0.57, 0.38); 
+      group.add(rightEye);
+      
+      const beak = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.2, 16), new THREE.MeshStandardMaterial({ color: 0xff8800 })); 
+      beak.rotation.x = Math.PI / 2; 
+      beak.position.set(0, 0.50, 0.42); 
+      group.add(beak);
+      
       return group;
     }
 
@@ -399,7 +421,6 @@
 
     const aspect = (window.innerWidth / 2) / (window.innerHeight - UI_HEIGHT);
     
-    // 左右独立させるため、ベースとなるカメラを2つに分割
     const masterCameraL = new THREE.PerspectiveCamera(35, aspect, 0.1, 2000); 
     const masterCameraR = new THREE.PerspectiveCamera(35, aspect, 0.1, 2000); 
     const controls = new THREE.OrbitControls(masterCameraR, document.getElementById('right-zone')); 
@@ -435,7 +456,6 @@
     };
 
     let isSyncing = false;
-    // 発射前のみカメラを同期させる関数
     function syncControls(fromControls, fromCam, toControls, toCam) {
       if (tL === 0 && tR === 0 && !isSyncing) {
         isSyncing = true;
@@ -454,7 +474,6 @@
       document.getElementById('v' + to).value = document.getElementById('v' + from).value;
       document.getElementById('lat' + to).value = document.getElementById('lat' + from).value;
       document.getElementById('dir' + to).value = document.getElementById('dir' + from).value;
-      document.getElementById('cam' + to).value = document.getElementById('cam' + from).value;
       prepareSimulation(); 
     };
 
@@ -466,11 +485,6 @@
 
       while(sysLeft.rotTrail.children.length > 0) sysLeft.rotTrail.remove(sysLeft.rotTrail.children[0]);
       while(sysRight.rotTrail.children.length > 0) sysRight.rotTrail.remove(sysRight.rotTrail.children[0]);
-
-      const camLType = document.getElementById('camL').value === 'sync' ? '地球と同期 (回転系(非慣性系))' : '宇宙に固定 (慣性系)';
-      const camRType = document.getElementById('camR').value === 'sync' ? '地球と同期 (回転系(非慣性系))' : '宇宙に固定 (慣性系)';
-      document.getElementById('label-left').innerHTML = `条件A：${camLType}<br><span class="sub-label">左側のパラメータで動作します</span>`;
-      document.getElementById('label-right').innerHTML = `条件B：${camRType}<br><span class="sub-label">右側のパラメータで動作します</span>`;
 
       // --- 左画面(A) ---
       const wL = parseFloat(document.getElementById('omegaL').value);
@@ -485,7 +499,6 @@
       const eastL = new THREE.Vector3(Math.cos(lonRad), 0, -Math.sin(lonRad));
       const vRotL = new THREE.Vector3().addScaledVector(northL, vL * Math.cos(angleRadL)).addScaledVector(eastL, vL * Math.sin(angleRadL));
       
-      // 黄色い大円軌道を描画
       updateGreatCircle(sysLeft, r0L, vRotL);
       
       const vSurfL = eastL.clone().multiplyScalar(wL * R * Math.cos(latRadL));
@@ -506,7 +519,6 @@
       const eastR = new THREE.Vector3(Math.cos(lonRad), 0, -Math.sin(lonRad));
       const vRotR = new THREE.Vector3().addScaledVector(northR, vR * Math.cos(angleRadR)).addScaledVector(eastR, vR * Math.sin(angleRadR));
       
-      // 黄色い大円軌道を描画
       updateGreatCircle(sysRight, r0R, vRotR);
 
       const vSurfR = eastR.clone().multiplyScalar(wR * R * Math.cos(latRadR));
@@ -528,18 +540,39 @@
       }
     };
 
-    function setBallPose(ball, pos, axis) {
+    function getApparentForward(r0, rotAxis, omegaBall, w, t) {
+      const dt = 0.1;
+      const p1 = r0.clone().applyAxisAngle(rotAxis, omegaBall * t);
+      const p1_earth = p1.clone().applyAxisAngle(new THREE.Vector3(0,1,0), -w * t);
+      
+      const p2 = r0.clone().applyAxisAngle(rotAxis, omegaBall * (t + dt));
+      const p2_earth = p2.clone().applyAxisAngle(new THREE.Vector3(0,1,0), -w * (t + dt));
+      
+      let v_earth = p2_earth.sub(p1_earth);
+      if (v_earth.lengthSq() < 1e-10) return new THREE.Vector3(0,0,1);
+      v_earth.normalize();
+      
+      return v_earth.applyAxisAngle(new THREE.Vector3(0,1,0), w * t);
+    }
+
+    function setBallPose(ball, pos, forwardDir) {
       ball.position.copy(pos);
       const upDir = pos.clone().normalize();
-      const forwardDir = new THREE.Vector3().crossVectors(axis, pos).normalize();
-      const m = new THREE.Matrix4().lookAt(pos, pos.clone().sub(forwardDir), upDir);
+      const rightDir = new THREE.Vector3().crossVectors(forwardDir, upDir);
+      if (rightDir.lengthSq() < 1e-10) rightDir.set(1,0,0);
+      rightDir.normalize();
+      const trueForward = new THREE.Vector3().crossVectors(upDir, rightDir).normalize();
+      
+      const m = new THREE.Matrix4().lookAt(pos, pos.clone().sub(trueForward), upDir);
       ball.quaternion.setFromRotationMatrix(m);
     }
 
     function updateBallPositionL() {
       const wL = parseFloat(document.getElementById('omegaL').value);
       const posL = r0L.clone().applyAxisAngle(rotAxisL, omegaBallL * tL);
-      setBallPose(ballLeft, posL, rotAxisL);
+      const forwardDirL = getApparentForward(r0L, rotAxisL, omegaBallL, wL, tL);
+      setBallPose(ballLeft, posL, forwardDirL);
+
       if (isLaunchedL && frameCountL % 4 === 0) {
         const localPosL = posL.clone().applyAxisAngle(new THREE.Vector3(0,1,0), -wL * tL);
         const stamp1 = new THREE.Mesh(stampGeo, matRot); stamp1.position.copy(localPosL);
@@ -550,7 +583,9 @@
     function updateBallPositionR() {
       const wR = parseFloat(document.getElementById('omegaR').value);
       const posR = r0R.clone().applyAxisAngle(rotAxisR, omegaBallR * tR);
-      setBallPose(ballRight, posR, rotAxisR);
+      const forwardDirR = getApparentForward(r0R, rotAxisR, omegaBallR, wR, tR);
+      setBallPose(ballRight, posR, forwardDirR);
+
       if (isLaunchedR && frameCountR % 4 === 0) {
         const localPosR = posR.clone().applyAxisAngle(new THREE.Vector3(0,1,0), -wR * tR);
         const stamp2 = new THREE.Mesh(stampGeo, matRot); stamp2.position.copy(localPosR);
@@ -558,8 +593,11 @@
       }
     }
 
-    const inputs = ['omegaL', 'vL', 'latL', 'dirL', 'camL', 'omegaR', 'vR', 'latR', 'dirR', 'camR'];
-    inputs.forEach(id => document.getElementById(id).addEventListener('input', prepareSimulation));
+    // カメラのラジオボタン変更も prepareSimulation を呼ぶようにイベントを付与
+    const inputIds = ['omegaL', 'vL', 'latL', 'dirL', 'omegaR', 'vR', 'latR', 'dirR'];
+    inputIds.forEach(id => document.getElementById(id).addEventListener('input', prepareSimulation));
+    const radioInputs = document.querySelectorAll('input[type="radio"]');
+    radioInputs.forEach(radio => radio.addEventListener('change', prepareSimulation));
 
     function checkStopCondition(startY, currentY, omegaBall, t) {
       if (Math.abs(startY) > 0.001) return ((startY > 0 && currentY <= 0) || (startY < 0 && currentY >= 0));
@@ -574,8 +612,8 @@
       const wR = parseFloat(document.getElementById('omegaR').value);
       const axis = new THREE.Vector3(0, 1, 0);
       
-      // 左カメラの制御
-      if (document.getElementById('camL').value === 'sync') {
+      const camLVal = document.querySelector('input[name="camL"]:checked').value;
+      if (camLVal === 'sync') {
         leftCam.position.copy(masterCameraL.position).applyAxisAngle(axis, wL * tL);
         leftCam.quaternion.copy(new THREE.Quaternion().setFromAxisAngle(axis, wL * tL)).multiply(masterCameraL.quaternion);
       } else {
@@ -584,8 +622,8 @@
       }
       dirLightLeft.position.copy(leftCam.position);
 
-      // 右カメラの制御
-      if (document.getElementById('camR').value === 'sync') {
+      const camRVal = document.querySelector('input[name="camR"]:checked').value;
+      if (camRVal === 'sync') {
         rightCam.position.copy(masterCameraR.position).applyAxisAngle(axis, wR * tR);
         rightCam.quaternion.copy(new THREE.Quaternion().setFromAxisAngle(axis, wR * tR)).multiply(masterCameraR.quaternion);
       } else {
