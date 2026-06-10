@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>地球上のコリオリの力 シミュレーション</title>
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      background-color: #050510;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+    
+    /* UIの高さを広げたため、180px -> 220px に変更 */
+    #left-zone { position: absolute; top: 0; left: 0; width: 50%; height: calc(100% - 220px); z-index: 2; cursor: grab; }
+    #right-zone { position: absolute; top: 0; left: 50%; width: 50%; height: calc(100% - 220px); z-index: 2; cursor: grab; }
+    #left-zone:active, #right-zone:active { cursor: grabbing; }
+
+    .view-label {
+      position: absolute;
+      color: white;
+      background: rgba(0, 0, 0, 0.7);
+      padding: 5px 15px;
+      border-radius: 4px;
+      font-size: 14px;
+      font-weight: bold;
+      pointer-events: none;
+      z-index: 10;
+    }
+    #label-left { top: 15px; left: 15px; border-left: 4px solid #00bcff; }
+    #label-right { top: 15px; left: 50%; margin-left: 15px; border-left: 4px solid #ff0055; }
+    .sub-label { display: block; font-size: 11px; color: #aaa; margin-top: 2px; font-weight: normal; }
+
+    #hint {
+      position: absolute;
+      top: 70px;
+      left: 50%;
+      transform: translateX(-50%);
+      color: #ffdd00;
+      background: rgba(0, 0, 0, 0.5);
+      padding: 5px 20px;
+      border-radius: 15px;
+      font-size: 13px;
+      pointer-events: none;
+      z-index: 10;
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0% { opacity: 0.7; }
+      50% { opacity: 1; }
+      100% { opacity: 0.7; }
+    }
+
+    /* dividerの高さも修正 */
+    #divider {
+      position: absolute;
+      left: 50%;
+      top: 0;
+      width: 2px;
+      height: calc(100% - 220px);
+      background-color: #333;
+      z-index: 5;
+    }
+    
+    #ui-container {
+      position: absolute;
+      bottom: 15px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(255, 255, 255, 0.95);
+      padding: 15px 25px;
+      border-radius: 20px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 15px;
+      max-width: 95%;
+      z-index: 10;
+    }
+    .panel-wrapper {
+      display: flex;
+      gap: 30px;
+    }
+    .settings-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background: #f0f0f0;
+      padding: 15px;
+      border-radius: 10px;
+      border: 2px solid #ddd;
+      position: relative;
+    }
+    #panel-left { border-color: #00bcff; }
+    #panel-right { border-color: #ff0055; }
+    
+    .panel-title {
+      position: absolute;
+      top: -10px;
+      left: 10px;
+      font-size: 12px;
+      font-weight: bold;
+      background: white;
+      padding: 0 5px;
+    }
+
+    /* 新しい複数行レイアウト用のCSS */
+    .input-row {
+      display: flex;
+      gap: 12px;
+      margin-top: 5px;
+      justify-content: center;
+    }
+
+    .slider-group {
+      display: flex;
+      flex-direction: column;
+      width: 120px;
+    }
+    label { font-size: 10px; color: #333; margin-bottom: 2px; font-weight: bold; }
+    input[type=range], select { width: 100%; cursor: pointer; padding: 0; }
+    select { font-size: 11px; border-radius: 4px; border: 1px solid #ccc; height: 20px; }
+    
+    .copy-btn {
+      color: white;
+      border: none;
+      border-radius: 4px;
+      padding: 5px;
+      font-size: 11px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: opacity 0.2s;
+      margin-top: 5px;
+    }
+    .copy-btn:hover { opacity: 0.8; }
+    #panel-left .copy-btn { background-color: #00bcff; }
+    #panel-right .copy-btn { background-color: #ff0055; }
+
+    .btn-group { display: flex; gap: 15px; }
+    button.action-btn {
+      padding: 8px 15px; background-color: #333; color: white; border: none;
+      border-radius: 8px; cursor: pointer; font-size: 13px; transition: background-color 0.2s;
+    }
+    button.action-btn:hover { background-color: #555; }
+    #reset-btn { background-color: #e74c3c; }
+    #reset-btn:hover { background-color: #c0392b; }
+    #launch-btn { background-color: #27ae60; font-weight: bold; font-size: 15px; padding: 8px 30px; width: 140px; }
+    #launch-btn:hover { background-color: #219653; }
+  </style>
+</head>
+<body>
+
+  <div id="left-zone"></div>
+  <div id="right-zone"></div>
+
+  <div id="label-left" class="view-label">条件A</div>
+  <div id="label-right" class="view-label">条件B</div>
+  <div id="hint">💡 画面をマウスでドラッグすると、視点を自由に回せます！</div>
+  <div id="divider"></div>
+
+  <div id="ui-container">
+    <div class="panel-wrapper">
+      <div class="settings-panel" id="panel-left">
+        <div class="panel-title" style="color:#00bcff;">左の条件 (A)</div>
+        <div class="input-row">
+          <div class="slider-group">
+            <label>自転の角速度 ω</label>
+            <input type="range" id="omegaL" min="0" max="0.02" step="0.001" value="0.005">
+          </div>
+          <div class="slider-group">
+            <label>ひよこの速さ v</label>
+            <input type="range" id="vL" min="0.05" max="0.3" step="0.01" value="0.1">
+          </div>
+          <div class="slider-group">
+            <label>発射緯度 Φ (初期:東京)</label>
+            <input type="range" id="latL" min="0" max="90" step="1" value="36">
+          </div>
+        </div>
+        <div class="input-row">
+          <div class="slider-group">
+            <label>発射方向</label>
+            <select id="dirL">
+              <option value="0">北 (North)</option>
+              <option value="90">東 (East)</option>
+              <option value="180" selected>南 (South)</option>
+              <option value="270">西 (West)</option>
+            </select>
+          </div>
+          <div class="slider-group">
+            <label>視点 (カメラ)</label>
+            <select id="camL">
+              <option value="sync" selected>地球と同期 (回転系(非慣性系))</option>
+              <option value="fixed">宇宙に固定 (慣性系)</option>
+            </select>
+          </div>
+        </div>
+        <button class="copy-btn" onclick="copyParams('R', 'L')">📥 右(B)の条件をここにコピー</button>
+      </div>
+
+      <div class="settings-panel" id="panel-right">
+        <div class="panel-title" style="color:#ff0055;">右の条件 (B)</div>
+        <div class="input-row">
+          <div class="slider-group">
+            <label>自転の角速度 ω</label>
+            <input type="range" id="omegaR" min="0" max="0.02" step="0.001" value="0.005">
+          </div>
+          <div class="slider-group">
+            <label>ひよこの速さ v</label>
+            <input type="range" id="vR" min="0.05" max="0.3" step="0.01" value="0.1">
+          </div>
+          <div class="slider-group">
+            <label>発射緯度 Φ (初期:東京)</label>
+            <input type="range" id="latR" min="0" max="90" step="1" value="36">
+          </div>
+        </div>
+        <div class="input-row">
+          <div class="slider-group">
+            <label>発射方向</label>
+            <select id="dirR">
+              <option value="0">北 (North)</option>
+              <option value="90">東 (East)</option>
+              <option value="180" selected>南 (South)</option>
+              <option value="270">西 (West)</option>
+            </select>
+          </div>
+          <div class="slider-group">
+            <label>視点 (カメラ)</label>
+            <select id="camR">
+              <option value="sync">地球と同期 (回転系(非慣性系))</option>
+              <option value="fixed" selected>宇宙に固定 (慣性系)</option>
+            </select>
+          </div>
+        </div>
+        <button class="copy-btn" onclick="copyParams('L', 'R')">📥 左(A)の条件をここにコピー</button>
+      </div>
+    </div>
+
+    <div class="btn-group">
+      <button class="action-btn" onclick="setCamera()">視点を正面にリセット</button>
+      <button class="action-btn" id="reset-btn" onclick="prepareSimulation()">🐤の位置リセット (変更を適用)</button>
+      <button class="action-btn" id="launch-btn" onclick="toggleLaunch()">🚀 発射！</button>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <script>
+    const sceneLeft = new THREE.Scene();
+    const sceneRight = new THREE.Scene();
+    sceneLeft.background = new THREE.Color(0x050510); 
+    sceneRight.background = new THREE.Color(0x050510); 
+
+    const UI_HEIGHT = 220; // UI高さを調整
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight - UI_HEIGHT);
+    document.body.appendChild(renderer.domElement);
+
+    const starCanvas = document.createElement('canvas');
+    starCanvas.width = 16; starCanvas.height = 16;
+    const sCtx = starCanvas.getContext('2d');
+    sCtx.beginPath(); sCtx.arc(8, 8, 8, 0, Math.PI * 2); sCtx.fillStyle = '#ffffff'; sCtx.fill();
+    const starTexture = new THREE.CanvasTexture(starCanvas);
+
+    function createStars() {
+      const starsGeo = new THREE.BufferGeometry();
+      const posArray = new Float32Array(2000 * 3);
+      for(let i = 0; i < 2000 * 3; i++) posArray[i] = (Math.random() - 0.5) * 400;
+      starsGeo.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+      const starsMat = new THREE.PointsMaterial({ size: 1.2, map: starTexture, transparent: true, alphaTest: 0.1, color: 0xddddff });
+      return new THREE.Points(starsGeo, starsMat);
+    }
+    
+    sceneLeft.add(createStars());
+    sceneRight.add(createStars());
+
+    sceneLeft.add(new THREE.AmbientLight(0xffffff, 0.7));
+    sceneRight.add(new THREE.AmbientLight(0xffffff, 0.7));
+    const dirLightLeft = new THREE.DirectionalLight(0xffffff, 1.5); sceneLeft.add(dirLightLeft);
+    const dirLightRight = new THREE.DirectionalLight(0xffffff, 1.5); sceneRight.add(dirLightRight);
+
+    const R = 10; 
+    const TOKYO_LON = 139.7;
+    const lonRad = TOKYO_LON * Math.PI / 180;
+
+    const textureLoader = new THREE.TextureLoader();
+    const earthTex = textureLoader.load('https://raw.githubusercontent.com/mrdoob/three.js/master/examples/textures/planets/earth_atmos_2048.jpg');
+    const earthMat = new THREE.MeshStandardMaterial({ map: earthTex, roughness: 0.8 });
+
+    function createEarthSystem(scene) {
+      const group = new THREE.Group();
+      scene.add(group);
+      
+      const earth = new THREE.Mesh(new THREE.SphereGeometry(R, 64, 64), earthMat);
+      earth.rotation.y = -Math.PI / 2; 
+
+      const equatorGeo = new THREE.TorusGeometry(R + 0.03, 0.06, 16, 100);
+      const equatorMat = new THREE.MeshBasicMaterial({ color: 0xff2222 });
+      const equator = new THREE.Mesh(equatorGeo, equatorMat);
+      equator.rotation.x = Math.PI / 2;
+      earth.add(equator); 
+      
+      group.add(earth);
+      
+      const meridianPts = [];
+      const Rm = R + 0.04; 
+      for(let i=0; i<=64; i++){
+          const theta = (i/64)*Math.PI*2;
+          meridianPts.push(new THREE.Vector3(Rm*Math.cos(theta)*Math.sin(lonRad), Rm*Math.sin(theta), Rm*Math.cos(theta)*Math.cos(lonRad)));
+      }
+      const meridianGeo = new THREE.BufferGeometry().setFromPoints(meridianPts);
+      const meridian = new THREE.Line(meridianGeo, new THREE.LineBasicMaterial({color: 0xffffff, transparent: true, opacity: 0.8}));
+      group.add(meridian);
+
+      const pinGroup = new THREE.Group();
+      group.add(pinGroup);
+      
+      const stemGeo = new THREE.CylinderGeometry(0.1, 0.15, 0.5, 16); stemGeo.translate(0, 0.25, 0);
+      const stemMat = new THREE.MeshStandardMaterial({ color: 0xeeeeee });
+      const stem = new THREE.Mesh(stemGeo, stemMat); pinGroup.add(stem);
+
+      const capGeo = new THREE.SphereGeometry(0.35, 16, 16, 0, Math.PI * 2, 0, Math.PI / 2); capGeo.translate(0, 0.5, 0);
+      const capMat = new THREE.MeshStandardMaterial({ color: 0xff3344, roughness: 0.4 });
+      const cap = new THREE.Mesh(capGeo, capMat); pinGroup.add(cap);
+
+      const dotGeo = new THREE.SphereGeometry(0.08, 8, 8); const dotMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+      const d1 = new THREE.Mesh(dotGeo, dotMat); d1.position.set(0.15, 0.65, 0.2); pinGroup.add(d1);
+      const d2 = new THREE.Mesh(dotGeo, dotMat); d2.position.set(-0.2, 0.6, 0.15); pinGroup.add(d2);
+      const d3 = new THREE.Mesh(dotGeo, dotMat); d3.position.set(0.05, 0.7, -0.2); pinGroup.add(d3);
+
+      const rotTrail = new THREE.Group();
+      group.add(rotTrail);
+      
+      return { earthGroup: group, earth: earth, pinGroup: pinGroup, rotTrail: rotTrail, parallelLine: null, greatCircleLine: null };
+    }
+
+    const sysLeft = createEarthSystem(sceneLeft);
+    const sysRight = createEarthSystem(sceneRight);
+
+    function updateParallelLine(sys, latRad) {
+      if (sys.parallelLine) sys.earthGroup.remove(sys.parallelLine);
+      const pts = [];
+      const Rm = R + 0.04;
+      const rLat = Rm * Math.cos(latRad);
+      const yLat = Rm * Math.sin(latRad);
+      for(let i=0; i<=64; i++){
+          const phi = (i/64)*Math.PI*2;
+          pts.push(new THREE.Vector3(rLat*Math.sin(phi), yLat, rLat*Math.cos(phi)));
+      }
+      sys.parallelLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({color: 0xffffff, transparent: true, opacity: 0.8}));
+      sys.earthGroup.add(sys.parallelLine);
+    }
+
+    // ω=0の時の軌道（大円）を描画する関数
+    function updateGreatCircle(sys, r0, vRot) {
+      if (sys.greatCircleLine) sys.earthGroup.remove(sys.greatCircleLine);
+      if (vRot.lengthSq() < 0.0001) return; // ゼロ割防止
+
+      const pts = [];
+      // r0とvRotの外積で大円の法線ベクトルを求める
+      const normal = new THREE.Vector3().crossVectors(r0, vRot).normalize();
+      // 法線とr0の外積で接線方向（進行方向）のベクトルを求める
+      const tangent = new THREE.Vector3().crossVectors(normal, r0).normalize();
+      const radius = R + 0.05; // 表面よりわずかに浮かせて描画
+
+      const r0Norm = r0.clone().normalize();
+      for (let i = 0; i <= 64; i++) {
+          const theta = (i / 64) * Math.PI * 2;
+          const p = new THREE.Vector3()
+              .addScaledVector(r0Norm, radius * Math.cos(theta))
+              .addScaledVector(tangent, radius * Math.sin(theta));
+          pts.push(p);
+      }
+      
+      const geo = new THREE.BufferGeometry().setFromPoints(pts);
+      const mat = new THREE.LineBasicMaterial({ color: 0xffff00 });
+      sys.greatCircleLine = new THREE.Line(geo, mat);
+      sys.earthGroup.add(sys.greatCircleLine);
+    }
+
+    function createHiyoko(scene) {
+      const group = new THREE.Group();
+      scene.add(group);
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.45, 32, 32), new THREE.MeshStandardMaterial({ color: 0xffdd00, roughness: 0.4 })); group.add(body);
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0x222222 });
+      const leftEye = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 16), eyeMat); leftEye.position.set(-0.16, 0.12, 0.38); group.add(leftEye);
+      const rightEye = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 16), eyeMat); rightEye.position.set(0.16, 0.12, 0.38); group.add(rightEye);
+      const beak = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.2, 16), new THREE.MeshStandardMaterial({ color: 0xff8800 })); beak.rotation.x = Math.PI / 2; beak.position.set(0, 0.05, 0.42); group.add(beak);
+      return group;
+    }
+
+    const ballLeft = createHiyoko(sceneLeft);
+    const ballRight = createHiyoko(sceneRight);
+
+    const stampGeo = new THREE.SphereGeometry(0.15, 8, 8);
+    const matRot = new THREE.MeshBasicMaterial({ color: 0xff0055 }); 
+
+    const aspect = (window.innerWidth / 2) / (window.innerHeight - UI_HEIGHT);
+    
+    // 左右独立させるため、ベースとなるカメラを2つに分割
+    const masterCameraL = new THREE.PerspectiveCamera(35, aspect, 0.1, 2000); 
+    const masterCameraR = new THREE.PerspectiveCamera(35, aspect, 0.1, 2000); 
+    const controls = new THREE.OrbitControls(masterCameraR, document.getElementById('right-zone')); 
+    const controls2 = new THREE.OrbitControls(masterCameraL, document.getElementById('left-zone')); 
+    controls.enablePan = false; controls.minDistance = 20; controls.maxDistance = 150;
+    controls2.enablePan = false; controls2.minDistance = 20; controls2.maxDistance = 150;
+
+    const leftCam = new THREE.PerspectiveCamera(35, aspect, 0.1, 2000);
+    const rightCam = new THREE.PerspectiveCamera(35, aspect, 0.1, 2000);
+
+    let tL = 0, tR = 0;
+    let frameCountL = 0, frameCountR = 0;
+    let isLaunchedL = false, isLaunchedR = false;
+    let startYL = 0, startYR = 0; 
+    
+    let r0L = new THREE.Vector3(), r0R = new THREE.Vector3();
+    let rotAxisL = new THREE.Vector3(), rotAxisR = new THREE.Vector3();
+    let omegaBallL = 0, omegaBallR = 0;
+
+    window.setCamera = function() {
+      const latRad = parseFloat(document.getElementById('latL').value) * Math.PI / 180;
+      const camX = 70 * Math.cos(latRad) * Math.sin(lonRad);
+      const camY = 70 * Math.sin(latRad);
+      const camZ = 70 * Math.cos(latRad) * Math.cos(lonRad);
+
+      masterCameraL.position.set(camX, camY, camZ);
+      masterCameraL.lookAt(0, 0, 0);
+      masterCameraR.position.set(camX, camY, camZ);
+      masterCameraR.lookAt(0, 0, 0);
+
+      controls.target.set(0, 0, 0); controls2.target.set(0, 0, 0);
+      controls.update(); controls2.update();
+    };
+
+    let isSyncing = false;
+    // 発射前のみカメラを同期させる関数
+    function syncControls(fromControls, fromCam, toControls, toCam) {
+      if (tL === 0 && tR === 0 && !isSyncing) {
+        isSyncing = true;
+        toCam.position.copy(fromCam.position);
+        toCam.quaternion.copy(fromCam.quaternion);
+        toControls.target.copy(fromControls.target);
+        toControls.update();
+        isSyncing = false;
+      }
+    }
+    controls.addEventListener('change', () => syncControls(controls, masterCameraR, controls2, masterCameraL));
+    controls2.addEventListener('change', () => syncControls(controls2, masterCameraL, controls, masterCameraR));
+
+    window.copyParams = function(from, to) {
+      document.getElementById('omega' + to).value = document.getElementById('omega' + from).value;
+      document.getElementById('v' + to).value = document.getElementById('v' + from).value;
+      document.getElementById('lat' + to).value = document.getElementById('lat' + from).value;
+      document.getElementById('dir' + to).value = document.getElementById('dir' + from).value;
+      document.getElementById('cam' + to).value = document.getElementById('cam' + from).value;
+      prepareSimulation(); 
+    };
+
+    window.prepareSimulation = function() {
+      tL = 0; tR = 0; frameCountL = 0; frameCountR = 0;
+      isLaunchedL = false; isLaunchedR = false;
+      sysLeft.earthGroup.rotation.y = 0; sysRight.earthGroup.rotation.y = 0; 
+      document.getElementById('launch-btn').innerText = "🚀 発射！"; 
+
+      while(sysLeft.rotTrail.children.length > 0) sysLeft.rotTrail.remove(sysLeft.rotTrail.children[0]);
+      while(sysRight.rotTrail.children.length > 0) sysRight.rotTrail.remove(sysRight.rotTrail.children[0]);
+
+      const camLType = document.getElementById('camL').value === 'sync' ? '地球と同期 (回転系(非慣性系))' : '宇宙に固定 (慣性系)';
+      const camRType = document.getElementById('camR').value === 'sync' ? '地球と同期 (回転系(非慣性系))' : '宇宙に固定 (慣性系)';
+      document.getElementById('label-left').innerHTML = `条件A：${camLType}<br><span class="sub-label">左側のパラメータで動作します</span>`;
+      document.getElementById('label-right').innerHTML = `条件B：${camRType}<br><span class="sub-label">右側のパラメータで動作します</span>`;
+
+      // --- 左画面(A) ---
+      const wL = parseFloat(document.getElementById('omegaL').value);
+      const vL = parseFloat(document.getElementById('vL').value);
+      const latRadL = parseFloat(document.getElementById('latL').value) * Math.PI / 180;
+      const angleRadL = parseFloat(document.getElementById('dirL').value) * Math.PI / 180;
+      updateParallelLine(sysLeft, latRadL); 
+      r0L.set(R * Math.cos(latRadL) * Math.sin(lonRad), R * Math.sin(latRadL), R * Math.cos(latRadL) * Math.cos(lonRad));
+      startYL = r0L.y; 
+      sysLeft.pinGroup.position.copy(r0L); sysLeft.pinGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), r0L.clone().normalize());
+      const northL = new THREE.Vector3(-Math.sin(latRadL)*Math.sin(lonRad), Math.cos(latRadL), -Math.sin(latRadL)*Math.cos(lonRad));
+      const eastL = new THREE.Vector3(Math.cos(lonRad), 0, -Math.sin(lonRad));
+      const vRotL = new THREE.Vector3().addScaledVector(northL, vL * Math.cos(angleRadL)).addScaledVector(eastL, vL * Math.sin(angleRadL));
+      
+      // 黄色い大円軌道を描画
+      updateGreatCircle(sysLeft, r0L, vRotL);
+      
+      const vSurfL = eastL.clone().multiplyScalar(wL * R * Math.cos(latRadL));
+      const vInertialL = new THREE.Vector3().addVectors(vRotL, vSurfL);
+      rotAxisL.copy(new THREE.Vector3().crossVectors(r0L, vInertialL)).normalize();
+      omegaBallL = vInertialL.length() / R;
+
+      // --- 右画面(B) ---
+      const wR = parseFloat(document.getElementById('omegaR').value);
+      const vR = parseFloat(document.getElementById('vR').value);
+      const latRadR = parseFloat(document.getElementById('latR').value) * Math.PI / 180;
+      const angleRadR = parseFloat(document.getElementById('dirR').value) * Math.PI / 180;
+      updateParallelLine(sysRight, latRadR); 
+      r0R.set(R * Math.cos(latRadR) * Math.sin(lonRad), R * Math.sin(latRadR), R * Math.cos(latRadR) * Math.cos(lonRad));
+      startYR = r0R.y; 
+      sysRight.pinGroup.position.copy(r0R); sysRight.pinGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), r0R.clone().normalize());
+      const northR = new THREE.Vector3(-Math.sin(latRadR)*Math.sin(lonRad), Math.cos(latRadR), -Math.sin(latRadR)*Math.cos(lonRad));
+      const eastR = new THREE.Vector3(Math.cos(lonRad), 0, -Math.sin(lonRad));
+      const vRotR = new THREE.Vector3().addScaledVector(northR, vR * Math.cos(angleRadR)).addScaledVector(eastR, vR * Math.sin(angleRadR));
+      
+      // 黄色い大円軌道を描画
+      updateGreatCircle(sysRight, r0R, vRotR);
+
+      const vSurfR = eastR.clone().multiplyScalar(wR * R * Math.cos(latRadR));
+      const vInertialR = new THREE.Vector3().addVectors(vRotR, vSurfR);
+      rotAxisR.copy(new THREE.Vector3().crossVectors(r0R, vInertialR)).normalize();
+      omegaBallR = vInertialR.length() / R;
+
+      updateBallPositionL(); updateBallPositionR();
+      setCamera(); 
+    };
+
+    window.toggleLaunch = function() {
+      if (isLaunchedL || isLaunchedR) {
+        isLaunchedL = false; isLaunchedR = false;
+        document.getElementById('launch-btn').innerText = "🚀 再開！";
+      } else {
+        isLaunchedL = true; isLaunchedR = true;
+        document.getElementById('launch-btn').innerText = "⏹ 停止";
+      }
+    };
+
+    function setBallPose(ball, pos, axis) {
+      ball.position.copy(pos);
+      const upDir = pos.clone().normalize();
+      const forwardDir = new THREE.Vector3().crossVectors(axis, pos).normalize();
+      const m = new THREE.Matrix4().lookAt(pos, pos.clone().sub(forwardDir), upDir);
+      ball.quaternion.setFromRotationMatrix(m);
+    }
+
+    function updateBallPositionL() {
+      const wL = parseFloat(document.getElementById('omegaL').value);
+      const posL = r0L.clone().applyAxisAngle(rotAxisL, omegaBallL * tL);
+      setBallPose(ballLeft, posL, rotAxisL);
+      if (isLaunchedL && frameCountL % 4 === 0) {
+        const localPosL = posL.clone().applyAxisAngle(new THREE.Vector3(0,1,0), -wL * tL);
+        const stamp1 = new THREE.Mesh(stampGeo, matRot); stamp1.position.copy(localPosL);
+        sysLeft.rotTrail.add(stamp1);
+      }
+    }
+
+    function updateBallPositionR() {
+      const wR = parseFloat(document.getElementById('omegaR').value);
+      const posR = r0R.clone().applyAxisAngle(rotAxisR, omegaBallR * tR);
+      setBallPose(ballRight, posR, rotAxisR);
+      if (isLaunchedR && frameCountR % 4 === 0) {
+        const localPosR = posR.clone().applyAxisAngle(new THREE.Vector3(0,1,0), -wR * tR);
+        const stamp2 = new THREE.Mesh(stampGeo, matRot); stamp2.position.copy(localPosR);
+        sysRight.rotTrail.add(stamp2);
+      }
+    }
+
+    const inputs = ['omegaL', 'vL', 'latL', 'dirL', 'camL', 'omegaR', 'vR', 'latR', 'dirR', 'camR'];
+    inputs.forEach(id => document.getElementById(id).addEventListener('input', prepareSimulation));
+
+    function checkStopCondition(startY, currentY, omegaBall, t) {
+      if (Math.abs(startY) > 0.001) return ((startY > 0 && currentY <= 0) || (startY < 0 && currentY >= 0));
+      else return (omegaBall * t > Math.PI * 0.8);
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update(); controls2.update();
+
+      const wL = parseFloat(document.getElementById('omegaL').value);
+      const wR = parseFloat(document.getElementById('omegaR').value);
+      const axis = new THREE.Vector3(0, 1, 0);
+      
+      // 左カメラの制御
+      if (document.getElementById('camL').value === 'sync') {
+        leftCam.position.copy(masterCameraL.position).applyAxisAngle(axis, wL * tL);
+        leftCam.quaternion.copy(new THREE.Quaternion().setFromAxisAngle(axis, wL * tL)).multiply(masterCameraL.quaternion);
+      } else {
+        leftCam.position.copy(masterCameraL.position);
+        leftCam.quaternion.copy(masterCameraL.quaternion);
+      }
+      dirLightLeft.position.copy(leftCam.position);
+
+      // 右カメラの制御
+      if (document.getElementById('camR').value === 'sync') {
+        rightCam.position.copy(masterCameraR.position).applyAxisAngle(axis, wR * tR);
+        rightCam.quaternion.copy(new THREE.Quaternion().setFromAxisAngle(axis, wR * tR)).multiply(masterCameraR.quaternion);
+      } else {
+        rightCam.position.copy(masterCameraR.position);
+        rightCam.quaternion.copy(masterCameraR.quaternion);
+      }
+      dirLightRight.position.copy(rightCam.position);
+
+
+      if (isLaunchedL || isLaunchedR) {
+        if (isLaunchedL) {
+          sysLeft.earthGroup.rotation.y = wL * tL;
+          updateBallPositionL(); tL += 1.0; frameCountL++;
+          if (checkStopCondition(startYL, ballLeft.position.y, omegaBallL, tL)) isLaunchedL = false;
+        }
+        if (isLaunchedR) {
+          sysRight.earthGroup.rotation.y = wR * tR;
+          updateBallPositionR(); tR += 1.0; frameCountR++;
+          if (checkStopCondition(startYR, ballRight.position.y, omegaBallR, tR)) isLaunchedR = false;
+        }
+        if (!isLaunchedL && !isLaunchedR) document.getElementById('launch-btn').innerText = "🚀 再開！";
+      }
+
+      const width = window.innerWidth;
+      const height = window.innerHeight - UI_HEIGHT;
+      renderer.setScissorTest(true);
+
+      renderer.setViewport(0, 0, width / 2, height); renderer.setScissor(0, 0, width / 2, height);
+      renderer.render(sceneLeft, leftCam);
+
+      renderer.setViewport(width / 2, 0, width / 2, height); renderer.setScissor(width / 2, 0, width / 2, height);
+      renderer.render(sceneRight, rightCam);
+    }
+    
+    prepareSimulation();
+    animate();
+
+    window.addEventListener('resize', () => {
+      const width = window.innerWidth; const height = window.innerHeight - UI_HEIGHT;
+      const newAspect = (width / 2) / height;
+      masterCameraL.aspect = newAspect; masterCameraL.updateProjectionMatrix();
+      masterCameraR.aspect = newAspect; masterCameraR.updateProjectionMatrix();
+      leftCam.aspect = newAspect; leftCam.updateProjectionMatrix();
+      rightCam.aspect = newAspect; rightCam.updateProjectionMatrix();
+      renderer.setSize(width, window.innerHeight - UI_HEIGHT);
+    });
+  </script>
+</body>
+</html>
